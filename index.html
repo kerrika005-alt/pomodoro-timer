@@ -1,0 +1,991 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ポモドーロタイマー - Notion連携</title>
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Syne:wght@400;600;700&display=swap" rel="stylesheet">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Syne', sans-serif;
+            background: linear-gradient(135deg, #f5f7fc 0%, #e8f1ff 50%, #f0f5ff 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+            position: relative;
+            overflow: hidden;
+        }
+
+        /* 背景装飾 */
+        body::before {
+            content: '';
+            position: fixed;
+            width: 400px;
+            height: 400px;
+            background: radial-gradient(circle, rgba(102, 180, 230, 0.08) 0%, transparent 70%);
+            top: -100px;
+            right: -100px;
+            border-radius: 50%;
+            z-index: 0;
+            pointer-events: none;
+        }
+
+        .container {
+            position: relative;
+            z-index: 1;
+            background: rgba(255, 255, 255, 0.7);
+            backdrop-filter: blur(20px);
+            border: 1px solid rgba(102, 180, 230, 0.15);
+            border-radius: 30px;
+            padding: 50px 40px;
+            max-width: 520px;
+            width: 100%;
+            box-shadow: 0 25px 80px rgba(102, 180, 230, 0.1), inset 0 1px 0 rgba(255, 255, 255, 0.8);
+        }
+
+        h1 {
+            text-align: center;
+            color: #2c3e50;
+            margin-bottom: 5px;
+            font-size: 36px;
+            font-weight: 700;
+            font-family: 'Syne', sans-serif;
+            letter-spacing: 2px;
+        }
+
+        .subtitle {
+            text-align: center;
+            color: #7a8fa6;
+            font-size: 12px;
+            margin-bottom: 35px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            font-weight: 500;
+        }
+
+        /* 透明感のある時計デザイン */
+        .clock-wrapper {
+            position: relative;
+            width: 320px;
+            height: 320px;
+            margin: 0 auto 35px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            perspective: 1000px;
+        }
+
+        .clock-face {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            background: radial-gradient(circle at 30% 30%, rgba(255, 255, 255, 0.9), rgba(255, 255, 255, 0.6) 40%, rgba(240, 248, 255, 0.5));
+            border: 1px solid rgba(102, 180, 230, 0.2);
+            border-radius: 50%;
+            box-shadow: 
+                inset 0 -2px 20px rgba(102, 180, 230, 0.08),
+                inset 0 2px 20px rgba(255, 255, 255, 0.6),
+                0 10px 40px rgba(102, 180, 230, 0.12),
+                0 0 50px rgba(102, 180, 230, 0.08);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            position: relative;
+            backdrop-filter: blur(10px);
+        }
+
+        .clock-face::before {
+            content: '';
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            border-radius: 50%;
+            background: linear-gradient(135deg, rgba(200, 230, 255, 0.15) 0%, transparent 50%, rgba(150, 200, 255, 0.08) 100%);
+            pointer-events: none;
+        }
+
+        .clock-center {
+            position: absolute;
+            width: 14px;
+            height: 14px;
+            background: radial-gradient(circle at 30% 30%, #ffffff, #d0e8ff);
+            border-radius: 50%;
+            box-shadow: 
+                0 4px 15px rgba(102, 180, 230, 0.25),
+                inset -2px -2px 5px rgba(0, 0, 0, 0.08),
+                inset 2px 2px 5px rgba(255, 255, 255, 0.8);
+            z-index: 3;
+        }
+
+        .time-display {
+            position: relative;
+            z-index: 5;
+            text-align: center;
+        }
+
+        .time {
+            font-size: 60px;
+            font-weight: 700;
+            color: #2c5aa0;
+            font-family: 'Orbitron', monospace;
+            letter-spacing: 2px;
+            text-shadow: 
+                0 2px 10px rgba(102, 180, 230, 0.15),
+                0 0 20px rgba(102, 180, 230, 0.1);
+            line-height: 1;
+            font-weight: 600;
+        }
+
+        .time.running {
+            animation: subtle-pulse 2s ease-in-out infinite;
+        }
+
+        @keyframes subtle-pulse {
+            0%, 100% {
+                opacity: 1;
+            }
+            50% {
+                opacity: 0.9;
+            }
+        }
+
+        .progress-ring {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+        }
+
+        .progress-circle {
+            transform: rotate(-90deg);
+            transform-origin: 50% 50%;
+            filter: drop-shadow(0 0 8px rgba(102, 180, 230, 0.2));
+        }
+
+        .settings-section {
+            background: rgba(102, 180, 230, 0.06);
+            border: 1px solid rgba(102, 180, 230, 0.15);
+            border-radius: 18px;
+            padding: 25px;
+            margin-bottom: 25px;
+            backdrop-filter: blur(15px);
+            box-shadow: inset 0 1px 2px rgba(255, 255, 255, 0.5);
+        }
+
+        .setting-group {
+            margin-bottom: 18px;
+        }
+
+        .setting-group:last-child {
+            margin-bottom: 0;
+        }
+
+        label {
+            display: block;
+            color: #2c3e50;
+            font-weight: 600;
+            margin-bottom: 8px;
+            font-size: 13px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        input[type="number"],
+        input[type="text"],
+        select {
+            width: 100%;
+            padding: 12px 14px;
+            border: 1px solid rgba(102, 180, 230, 0.2);
+            border-radius: 10px;
+            font-size: 15px;
+            background: rgba(255, 255, 255, 0.5);
+            color: #2c3e50;
+            font-family: 'Syne', sans-serif;
+            transition: all 0.3s;
+            backdrop-filter: blur(10px);
+        }
+
+        input[type="number"]::placeholder,
+        input[type="text"]::placeholder {
+            color: rgba(44, 62, 80, 0.4);
+        }
+
+        input[type="number"]:focus,
+        input[type="text"]:focus,
+        select:focus {
+            outline: none;
+            border-color: #2c5aa0;
+            box-shadow: 0 0 15px rgba(44, 90, 160, 0.2);
+            background: rgba(255, 255, 255, 0.7);
+        }
+
+        select option {
+            background: #f5f7fc;
+            color: #2c3e50;
+        }
+
+        .timer-info {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px;
+            margin-bottom: 25px;
+        }
+
+        .timer-info {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px;
+            margin-bottom: 25px;
+        }
+
+        .info-card {
+            background: rgba(102, 180, 230, 0.08);
+            border: 1px solid rgba(102, 180, 230, 0.15);
+            border-radius: 14px;
+            padding: 12px;
+            text-align: center;
+            backdrop-filter: blur(10px);
+            box-shadow: inset 0 1px 2px rgba(255, 255, 255, 0.5);
+        }
+
+        .info-label {
+            color: #7a8fa6;
+            font-size: 11px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            margin-bottom: 4px;
+            font-weight: 500;
+        }
+
+        .info-value {
+            color: #2c5aa0;
+            font-size: 20px;
+            font-weight: 700;
+            font-family: 'Orbitron', monospace;
+        }
+
+        .status {
+            color: #5a7a96;
+            font-size: 13px;
+            margin-top: 12px;
+            text-align: center;
+            font-weight: 500;
+        }
+
+        .controls {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px;
+            margin-bottom: 20px;
+        }
+
+        button {
+            padding: 14px 20px;
+            border: none;
+            border-radius: 12px;
+            font-size: 14px;
+            font-weight: 700;
+            cursor: pointer;
+            transition: all 0.3s;
+            font-family: 'Syne', sans-serif;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            position: relative;
+            overflow: hidden;
+        }
+
+        button::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: -100%;
+            width: 100%;
+            height: 100%;
+            background: rgba(255, 255, 255, 0.1);
+            transition: left 0.3s;
+            z-index: -1;
+        }
+
+        button:hover::before {
+            left: 100%;
+        }
+
+        .btn-start {
+            background: linear-gradient(135deg, rgba(102, 180, 230, 0.6) 0%, rgba(74, 143, 199, 0.6) 100%);
+            color: white;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            box-shadow: 
+                0 5px 20px rgba(102, 180, 230, 0.2),
+                inset 0 1px 1px rgba(255, 255, 255, 0.3);
+            backdrop-filter: blur(10px);
+        }
+
+        .btn-start:hover:not(:disabled) {
+            transform: translateY(-2px);
+            box-shadow: 
+                0 8px 30px rgba(102, 180, 230, 0.3),
+                inset 0 1px 1px rgba(255, 255, 255, 0.3);
+            background: linear-gradient(135deg, rgba(102, 180, 230, 0.75) 0%, rgba(74, 143, 199, 0.75) 100%);
+        }
+
+        .btn-start:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        .btn-reset {
+            background: rgba(102, 180, 230, 0.12);
+            color: #2c5aa0;
+            border: 1px solid rgba(102, 180, 230, 0.2);
+            backdrop-filter: blur(10px);
+        }
+
+        .btn-reset:hover {
+            background: rgba(102, 180, 230, 0.2);
+            border-color: rgba(102, 180, 230, 0.3);
+        }
+
+        .btn-pause {
+            grid-column: 1;
+            background: linear-gradient(135deg, rgba(255, 165, 0, 0.6) 0%, rgba(255, 140, 0, 0.6) 100%);
+            color: white;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            box-shadow: 
+                0 5px 20px rgba(255, 165, 0, 0.2),
+                inset 0 1px 1px rgba(255, 255, 255, 0.3);
+            backdrop-filter: blur(10px);
+        }
+
+        .btn-pause:hover {
+            transform: translateY(-2px);
+            box-shadow: 
+                0 8px 30px rgba(255, 165, 0, 0.3),
+                inset 0 1px 1px rgba(255, 255, 255, 0.3);
+            background: linear-gradient(135deg, rgba(255, 165, 0, 0.75) 0%, rgba(255, 140, 0, 0.75) 100%);
+        }
+
+        .btn-stop {
+            grid-column: 2;
+            background: linear-gradient(135deg, rgba(255, 107, 107, 0.6) 0%, rgba(255, 68, 68, 0.6) 100%);
+            color: white;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            box-shadow: 
+                0 5px 20px rgba(255, 107, 107, 0.2),
+                inset 0 1px 1px rgba(255, 255, 255, 0.3);
+            backdrop-filter: blur(10px);
+        }
+
+        .btn-stop:hover {
+            transform: translateY(-2px);
+            box-shadow: 
+                0 8px 30px rgba(255, 107, 107, 0.3),
+                inset 0 1px 1px rgba(255, 255, 255, 0.3);
+            background: linear-gradient(135deg, rgba(255, 107, 107, 0.75) 0%, rgba(255, 68, 68, 0.75) 100%);
+        }
+
+        .hidden {
+            display: none;
+        }
+
+        .notion-section {
+            background: rgba(255, 165, 0, 0.08);
+            border: 1px solid rgba(255, 165, 0, 0.15);
+            border-radius: 18px;
+            padding: 20px;
+            margin-bottom: 25px;
+            backdrop-filter: blur(15px);
+            box-shadow: inset 0 1px 2px rgba(255, 255, 255, 0.5);
+        }
+
+        .notion-section h3 {
+            color: #d97706;
+            font-size: 12px;
+            margin-bottom: 12px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            font-weight: 700;
+        }
+
+        .notion-input {
+            width: 100%;
+            padding: 12px 14px;
+            border: 1px solid rgba(255, 165, 0, 0.2);
+            border-radius: 10px;
+            font-size: 14px;
+            background: rgba(255, 165, 0, 0.08);
+            color: #b84c0c;
+            margin-bottom: 10px;
+            font-family: 'Syne', sans-serif;
+            transition: all 0.3s;
+            backdrop-filter: blur(10px);
+        }
+
+        .notion-input:focus {
+            outline: none;
+            border-color: #d97706;
+            box-shadow: 0 0 15px rgba(217, 119, 6, 0.15);
+            background: rgba(255, 165, 0, 0.12);
+        }
+
+        .notion-input::placeholder {
+            color: rgba(184, 76, 12, 0.4);
+        }
+
+        .notion-status {
+            font-size: 12px;
+            color: #b84c0c;
+            text-align: center;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            font-weight: 600;
+        }
+
+        .status-success {
+            color: #059669;
+        }
+
+        .status-error {
+            color: #dc2626;
+        }
+
+        .sound-toggle {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .sound-toggle input[type="checkbox"] {
+            width: 18px;
+            height: 18px;
+            cursor: pointer;
+            accent-color: rgba(102, 180, 230, 0.8);
+        }
+
+        .sound-toggle label {
+            margin: 0;
+            font-weight: 500;
+            cursor: pointer;
+            color: #2c3e50;
+            font-size: 13px;
+        }
+
+        @media (max-width: 500px) {
+            .container {
+                padding: 30px 20px;
+            }
+
+            h1 {
+                font-size: 28px;
+            }
+
+            .clock-wrapper {
+                width: 220px;
+                height: 220px;
+                margin-bottom: 25px;
+            }
+
+            .time {
+                font-size: 48px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>POMODORO</h1>
+        <div class="subtitle"></div>
+
+        <!-- 時計型タイマー -->
+        <div class="clock-wrapper">
+            <svg class="progress-ring" viewBox="0 0 320 320">
+                <circle class="progress-circle" cx="160" cy="160" r="140" stroke="rgba(255, 255, 255, 0.1)" stroke-width="12" fill="none"/>
+                <circle class="progress-circle" id="progressCircle" cx="160" cy="160" r="140" stroke="url(#glassGradient)" stroke-width="12" fill="none" stroke-dasharray="879.6" stroke-dashoffset="879.6" stroke-linecap="round"/>
+                <defs>
+                    <linearGradient id="glassGradient" x1="0%" y1="0%" x2="100%" y2="100%">
+                        <stop offset="0%" style="stop-color:#66b4e6;stop-opacity:0.8" />
+                        <stop offset="100%" style="stop-color:#4a8fc7;stop-opacity:0.8" />
+                    </linearGradient>
+                </defs>
+            </svg>
+            <div class="clock-face">
+                <div class="clock-center"></div>
+                <div class="time-display">
+                    <div class="time" id="timer">25:00</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="timer-info">
+            <div class="info-card">
+                <div class="info-label">セッション</div>
+                <div class="info-value"><span id="completedSessions">0</span>/<span id="targetSessions">4</span></div>
+            </div>
+            <div class="info-card">
+                <div class="info-label">ステータス</div>
+                <div class="info-value" id="statusBadge">待機中</div>
+            </div>
+        </div>
+
+        <div class="status" id="status">準備完了</div>
+
+        <!-- Notion連携設定 -->
+        <div class="notion-section">
+            <h3>🔗 Notion API 設定</h3>
+            <input type="text" id="notionToken" class="notion-input" placeholder="API キー" autocomplete="off">
+            <input type="text" id="notionDatabaseId" class="notion-input" placeholder="データベース ID">
+            <div class="notion-status" id="notionStatus">設定してください</div>
+        </div>
+
+        <!-- 設定パネル -->
+        <div class="settings-section">
+            <div class="setting-group">
+                <label for="categorySelect">📂 カテゴリー</label>
+                <select id="categorySelect">
+                    <option value="Webサイト制作">Webサイト制作</option>
+                    <option value="グラフィック">グラフィック</option>
+                    <option value="ブランド開発" selected>ブランド開発</option>
+                    <option value="営業・提案">営業・提案</option>
+                    <option value="スキル習得">スキル習得</option>
+                    <option value="その他">その他</option>
+                </select>
+            </div>
+
+            <div class="setting-group">
+                <label for="workDuration">作業時間（分）</label>
+                <input type="number" id="workDuration" min="1" max="60" value="25">
+            </div>
+
+            <div class="setting-group">
+                <label for="breakDuration">休憩時間（分）</label>
+                <input type="number" id="breakDuration" min="1" max="30" value="5">
+            </div>
+
+            <div class="setting-group">
+                <label for="sessionsTarget">目標セット数</label>
+                <input type="number" id="sessionsTarget" min="1" max="20" value="4">
+            </div>
+
+            <div class="setting-group sound-toggle">
+                <input type="checkbox" id="soundToggle" checked>
+                <label for="soundToggle">音声通知</label>
+            </div>
+        </div>
+
+        <div class="controls">
+            <button class="btn-start" id="startBtn">開始</button>
+            <button class="btn-reset" id="resetBtn">リセット</button>
+            <button class="btn-pause hidden" id="pauseBtn">一時停止</button>
+            <button class="btn-stop hidden" id="stopBtn">停止</button>
+        </div>
+    </div>
+
+    <script>
+        // タイマー管理
+        class PomodoroTimer {
+            constructor() {
+                // UI要素
+                this.timerDisplay = document.getElementById('timer');
+                this.statusDisplay = document.getElementById('status');
+                this.statusBadge = document.getElementById('statusBadge');
+                this.startBtn = document.getElementById('startBtn');
+                this.pauseBtn = document.getElementById('pauseBtn');
+                this.stopBtn = document.getElementById('stopBtn');
+                this.resetBtn = document.getElementById('resetBtn');
+                this.workDurationInput = document.getElementById('workDuration');
+                this.breakDurationInput = document.getElementById('breakDuration');
+                this.sessionsTargetInput = document.getElementById('sessionsTarget');
+                this.soundToggle = document.getElementById('soundToggle');
+                this.completedSessionsDisplay = document.getElementById('completedSessions');
+                this.targetSessionsDisplay = document.getElementById('targetSessions');
+                this.notionTokenInput = document.getElementById('notionToken');
+                this.notionDatabaseIdInput = document.getElementById('notionDatabaseId');
+                this.notionStatus = document.getElementById('notionStatus');
+                this.categorySelect = document.getElementById('categorySelect');
+                this.progressCircle = document.getElementById('progressCircle');
+
+                // 状態管理
+                this.totalSeconds = 25 * 60;
+                this.remainingSeconds = this.totalSeconds;
+                this.isRunning = false;
+                this.isPaused = false;
+                this.isWorkSession = true;
+                this.completedSessions = 0;
+                this.targetSessions = 4;
+                this.timerInterval = null;
+                this.selectedCategory = 'ブランド開発';
+                this.startTime = null;
+
+                // ローカルストレージからNotion設定を復元
+                this.loadNotionSettings();
+
+                this.init();
+            }
+
+            init() {
+                this.startBtn.addEventListener('click', () => this.start());
+                this.pauseBtn.addEventListener('click', () => this.togglePause());
+                this.stopBtn.addEventListener('click', () => this.stop());
+                this.resetBtn.addEventListener('click', () => this.reset());
+
+                this.workDurationInput.addEventListener('change', () => this.updateSettings());
+                this.breakDurationInput.addEventListener('change', () => this.updateSettings());
+                this.sessionsTargetInput.addEventListener('change', () => this.updateTargetSessions());
+
+                // カテゴリー選択
+                this.categorySelect.addEventListener('change', (e) => {
+                    this.selectedCategory = e.target.value;
+                });
+
+                // Notion設定変更時に保存
+                this.notionTokenInput.addEventListener('change', () => this.saveNotionSettings());
+                this.notionDatabaseIdInput.addEventListener('change', () => this.saveNotionSettings());
+
+                this.updateTargetSessions();
+                this.updateDisplay();
+            }
+
+            saveNotionSettings() {
+                const settings = {
+                    token: this.notionTokenInput.value,
+                    databaseId: this.notionDatabaseIdInput.value
+                };
+                localStorage.setItem('notionSettings', JSON.stringify(settings));
+                this.updateNotionStatus();
+            }
+
+            loadNotionSettings() {
+                const settings = localStorage.getItem('notionSettings');
+                if (settings) {
+                    const { token, databaseId } = JSON.parse(settings);
+                    this.notionTokenInput.value = token || '';
+                    this.notionDatabaseIdInput.value = databaseId || '';
+                }
+                this.updateNotionStatus();
+            }
+
+            updateNotionStatus() {
+                const token = this.notionTokenInput.value.trim();
+                const databaseId = this.notionDatabaseIdInput.value.trim();
+
+                if (token && databaseId) {
+                    this.notionStatus.className = 'notion-status status-success';
+                    this.notionStatus.textContent = '✓ 接続準備完了';
+                } else {
+                    this.notionStatus.className = 'notion-status';
+                    this.notionStatus.textContent = '設定してください';
+                }
+            }
+
+            updateSettings() {
+                if (!this.isRunning) {
+                    this.reset();
+                }
+            }
+
+            updateTargetSessions() {
+                this.targetSessions = parseInt(this.sessionsTargetInput.value);
+                this.targetSessionsDisplay.textContent = this.targetSessions;
+            }
+
+            start() {
+                if (this.isRunning && !this.isPaused) return;
+
+                this.isRunning = true;
+                this.isPaused = false;
+
+                if (!this.startTime) {
+                    this.startTime = new Date();
+                }
+
+                // ボタン表示切り替え
+                this.startBtn.classList.add('hidden');
+                this.resetBtn.classList.add('hidden');
+                this.pauseBtn.classList.remove('hidden');
+                this.stopBtn.classList.remove('hidden');
+
+                // 入力フィールドを無効化
+                this.workDurationInput.disabled = true;
+                this.breakDurationInput.disabled = true;
+                this.sessionsTargetInput.disabled = true;
+                this.notionTokenInput.disabled = true;
+                this.notionDatabaseIdInput.disabled = true;
+                this.categorySelect.disabled = true;
+
+                this.timerInterval = setInterval(() => this.tick(), 1000);
+                this.updateDisplay();
+            }
+
+            togglePause() {
+                this.isPaused = !this.isPaused;
+                this.pauseBtn.textContent = this.isPaused ? '再開' : '一時停止';
+
+                if (this.isPaused) {
+                    clearInterval(this.timerInterval);
+                } else {
+                    this.timerInterval = setInterval(() => this.tick(), 1000);
+                }
+                this.updateDisplay();
+            }
+
+            stop() {
+                clearInterval(this.timerInterval);
+                this.isRunning = false;
+                this.isPaused = false;
+
+                // ボタン表示切り替え
+                this.startBtn.classList.remove('hidden');
+                this.resetBtn.classList.remove('hidden');
+                this.pauseBtn.classList.add('hidden');
+                this.stopBtn.classList.add('hidden');
+                this.pauseBtn.textContent = '一時停止';
+
+                // 入力フィールドを有効化
+                this.workDurationInput.disabled = false;
+                this.breakDurationInput.disabled = false;
+                this.sessionsTargetInput.disabled = false;
+                this.notionTokenInput.disabled = false;
+                this.notionDatabaseIdInput.disabled = false;
+                this.categorySelect.disabled = false;
+
+                this.startTime = null;
+                this.updateDisplay();
+            }
+
+            reset() {
+                clearInterval(this.timerInterval);
+                this.isRunning = false;
+                this.isPaused = false;
+                this.isWorkSession = true;
+                this.completedSessions = 0;
+                this.startTime = null;
+
+                // ボタン表示切り替え
+                this.startBtn.classList.remove('hidden');
+                this.resetBtn.classList.remove('hidden');
+                this.pauseBtn.classList.add('hidden');
+                this.stopBtn.classList.add('hidden');
+                this.pauseBtn.textContent = '一時停止';
+
+                // 入力フィールドを有効化
+                this.workDurationInput.disabled = false;
+                this.breakDurationInput.disabled = false;
+                this.sessionsTargetInput.disabled = false;
+                this.notionTokenInput.disabled = false;
+                this.notionDatabaseIdInput.disabled = false;
+                this.categorySelect.disabled = false;
+
+                this.remainingSeconds = parseInt(this.workDurationInput.value) * 60;
+                this.totalSeconds = this.remainingSeconds;
+                this.completedSessionsDisplay.textContent = '0';
+                this.updateDisplay();
+            }
+
+            tick() {
+                if (this.remainingSeconds > 0) {
+                    this.remainingSeconds--;
+                    this.updateDisplay();
+                } else {
+                    this.sessionComplete();
+                }
+            }
+
+            sessionComplete() {
+                // 音声通知
+                if (this.soundToggle.checked) {
+                    this.playNotificationSound();
+                }
+
+                if (this.isWorkSession) {
+                    // 作業セッション完了
+                    this.completedSessions++;
+                    this.completedSessionsDisplay.textContent = this.completedSessions;
+
+                    // 長い休憩かどうか判定
+                    const isLongBreak = (this.completedSessions % 4 === 0) && (this.completedSessions < this.targetSessions * 4);
+                    const breakDuration = isLongBreak ? 15 : parseInt(this.breakDurationInput.value);
+
+                    if (this.completedSessions >= this.targetSessions) {
+                        // 全セッション完了
+                        clearInterval(this.timerInterval);
+                        this.isRunning = false;
+                        this.statusDisplay.textContent = '🎉 全セッション完了！';
+                        this.statusBadge.textContent = '完了';
+                        this.startBtn.classList.remove('hidden');
+                        this.resetBtn.classList.remove('hidden');
+                        this.pauseBtn.classList.add('hidden');
+                        this.stopBtn.classList.add('hidden');
+                        this.workDurationInput.disabled = false;
+                        this.breakDurationInput.disabled = false;
+                        this.sessionsTargetInput.disabled = false;
+                        this.notionTokenInput.disabled = false;
+                        this.notionDatabaseIdInput.disabled = false;
+                        this.categorySelect.disabled = false;
+
+                        // Notionに保存
+                        this.saveToNotion();
+
+                        return;
+                    }
+
+                    // 休憩セッションへ
+                    this.isWorkSession = false;
+                    this.remainingSeconds = breakDuration * 60;
+                    this.totalSeconds = this.remainingSeconds;
+                } else {
+                    // 休憩完了、作業セッションへ
+                    this.isWorkSession = true;
+                    this.remainingSeconds = parseInt(this.workDurationInput.value) * 60;
+                    this.totalSeconds = this.remainingSeconds;
+                }
+
+                this.updateDisplay();
+                this.timerInterval = setInterval(() => this.tick(), 1000);
+            }
+
+            updateDisplay() {
+                const minutes = Math.floor(this.remainingSeconds / 60);
+                const seconds = this.remainingSeconds % 60;
+                this.timerDisplay.textContent = `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
+
+                if (this.isRunning) {
+                    this.timerDisplay.classList.add('running');
+                } else {
+                    this.timerDisplay.classList.remove('running');
+                }
+
+                // ステータス更新
+                if (!this.isRunning) {
+                    this.statusDisplay.textContent = '準備完了';
+                    this.statusBadge.textContent = '待機中';
+                } else if (this.isPaused) {
+                    this.statusDisplay.textContent = '一時停止中';
+                    this.statusBadge.textContent = '休止中';
+                } else {
+                    if (this.isWorkSession) {
+                        this.statusDisplay.textContent = '集中中...';
+                        this.statusBadge.textContent = '作業中';
+                    } else {
+                        this.statusDisplay.textContent = '休憩中';
+                        this.statusBadge.textContent = '休憩中';
+                    }
+                }
+
+                // プログレスバー更新（円形SVG）
+                if (this.totalSeconds > 0) {
+                    const progress = (this.totalSeconds - this.remainingSeconds) / this.totalSeconds;
+                    const circumference = 2 * Math.PI * 140;
+                    const offset = circumference * (1 - progress);
+                    this.progressCircle.style.strokeDashoffset = offset;
+                }
+            }
+
+            playNotificationSound() {
+                const audioContext = new (window.AudioContext || window.webkitAudioContext)();
+                const now = audioContext.currentTime;
+                const frequencies = [800, 1200];
+
+                frequencies.forEach((freq, index) => {
+                    const oscillator = audioContext.createOscillator();
+                    const gainNode = audioContext.createGain();
+
+                    oscillator.connect(gainNode);
+                    gainNode.connect(audioContext.destination);
+
+                    oscillator.frequency.value = freq;
+                    oscillator.type = 'sine';
+
+                    gainNode.gain.setValueAtTime(0.3, now + index * 0.15);
+                    gainNode.gain.exponentialRampToValueAtTime(0.01, now + index * 0.15 + 0.2);
+
+                    oscillator.start(now + index * 0.15);
+                    oscillator.stop(now + index * 0.15 + 0.2);
+                });
+            }
+
+            async saveToNotion() {
+                const token = this.notionTokenInput.value.trim();
+                const databaseId = this.notionDatabaseIdInput.value.trim();
+
+                if (!token || !databaseId) {
+                    this.notionStatus.className = 'notion-status status-error';
+                    this.notionStatus.textContent = '❌ Notion設定が不足しています';
+                    return;
+                }
+
+                const workMinutes = parseInt(this.workDurationInput.value);
+                const totalMinutes = workMinutes * this.completedSessions;
+                const endTime = new Date();
+
+                const payload = {
+                    parent: {
+                        database_id: databaseId.replace(/-/g, '')
+                    },
+                    properties: {
+                        "タイトル": {
+                            title: [
+                                {
+                                    text: {
+                                        content: `${this.selectedCategory} - ${this.completedSessions}セッション`
+                                    }
+                                }
+                            ]
+                        },
+                        "カテゴリー": {
+                            select: {
+                                name: this.selectedCategory
+                            }
+                        },
+                        "セッション数": {
+                            number: this.completedSessions
+                        },
+                        "合計時間（分）": {
+                            number: totalMinutes
+                        },
+                        "実施日": {
+                            date: {
+                                start: endTime.toISOString().split('T')[0]
+                            }
+                        }
+                    }
+                };
+
+                try {
+                    const response = await fetch('https://api.notion.com/v1/pages', {
+                        method: 'POST',
+                        headers: {
+                            'Authorization': `Bearer ${token}`,
+                            'Notion-Version': '2022-06-28',
+                            'Content-Type': 'application/json'
+                        },
+                        body: JSON.stringify(payload)
+                    });
+
+                    if (response.ok) {
+                        this.notionStatus.className = 'notion-status status-success';
+                        this.notionStatus.textContent = '✓ Notionに保存完了！';
+                    } else {
+                        const error = await response.json();
+                        this.notionStatus.className = 'notion-status status-error';
+                        this.notionStatus.textContent = `❌ エラー: ${error.message}`;
+                    }
+                } catch (error) {
+                    this.notionStatus.className = 'notion-status status-error';
+                    this.notionStatus.textContent = `❌ 通信エラー: ${error.message}`;
+                }
+            }
+        }
+
+        // アプリケーション初期化
+        document.addEventListener('DOMContentLoaded', () => {
+            new PomodoroTimer();
+        });
+    </script>
+</body>
+</html>
